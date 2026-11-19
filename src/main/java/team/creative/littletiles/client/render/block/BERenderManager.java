@@ -41,7 +41,7 @@ public class BERenderManager {
     private BETiles be;
     
     private volatile AtomicInteger blocked = new AtomicInteger(0);
-    private volatile byte requestedIndex = -1;
+    private volatile int requestedIndex = -1;
     private int renderState = -1;
     
     private volatile boolean queued = false;
@@ -173,7 +173,8 @@ public class BERenderManager {
     
     public void queue(boolean eraseBoxCache, boolean hasPos, long pos) {
         synchronized (this) {
-            requestedIndex++;
+            // Keep negative values reserved for initialization and failed reservations.
+            requestedIndex = (requestedIndex + 1) & Integer.MAX_VALUE;
             
             this.eraseBoxCache |= eraseBoxCache;
             

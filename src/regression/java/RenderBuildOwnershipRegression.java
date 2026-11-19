@@ -15,6 +15,7 @@ public final class RenderBuildOwnershipRegression implements Opcodes {
     public static void main(String[] args) throws Exception {
         List<String> failures = new ArrayList<>();
         try { exclusiveBuilders(); } catch (AssertionError error) { failures.add(error.getMessage()); }
+        try { queuedEditBurst(); } catch (AssertionError error) { failures.add(error.getMessage()); }
         try { cleanupOwnership(Path.of(args[0])); } catch (AssertionError error) { failures.add(error.getMessage()); }
         try { emptyQueue(Path.of(args[0])); } catch (AssertionError error) { failures.add(error.getMessage()); }
         if (!failures.isEmpty()) {
@@ -22,6 +23,19 @@ public final class RenderBuildOwnershipRegression implements Opcodes {
             throw new AssertionError(failures.size() + " build ownership groups failed");
         }
         System.out.println("PASS render build ownership: " + checks + " assertions; concurrent builders, rejected-task cleanup and empty-queue leases");
+    }
+
+    static void queuedEditBurst() throws Exception {
+        BERenderManager manager = new BERenderManager(null);
+        var queued = BERenderManager.class.getDeclaredField("queued");
+        queued.setAccessible(true);
+        queued.setBoolean(manager, true);
+        manager.queue(false, false, 0);
+        int building = manager.startBuildingCache();
+        for (int i = 0; i < 256; i++) manager.onNeighbourChanged(true);
+        check(!manager.finishBuildingCache(building, new ChunkLayerMap<>(), 0, false),
+            "256 updates during one build must still schedule the follow-up");
+        manager.unsetBlocked();
     }
 
     static void exclusiveBuilders() throws Exception {
