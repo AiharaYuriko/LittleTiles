@@ -55,7 +55,7 @@ public class BlockBufferCache implements IBlockBufferCache {
     }
     
     @Override
-    public void upload(Function<RenderType, ChunkBufferUploader> builderSupplier, Function<RenderType, BufferCollection> bufferSupplier) {
+    public void upload(Function<RenderType, ChunkBufferUploader> builderSupplier, Function<RenderType, BufferCollection> bufferSupplier) throws VertexFormatMismatchException {
         for (RenderType layer : RenderType.CHUNK_BUFFER_LAYERS) {
             if (!has(layer))
                 continue;
@@ -68,6 +68,10 @@ public class BlockBufferCache implements IBlockBufferCache {
                 uploaded.remove(layer);
             else
                 uploaded.put(layer, LittleRenderPipelineType.upload(uploader, collection, uploadable));
+            
+            // Keep the rebuild request even after an invalid cache is removed.
+            if (uploadable != null && uploadable.isInvalid())
+                throw new VertexFormatMismatchException();
             
             if (additional != null && additional.has(layer))
                 additional.uploadAdditional(layer, uploader, collection);

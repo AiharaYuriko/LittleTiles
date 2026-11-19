@@ -68,6 +68,7 @@ import team.creative.littletiles.common.entity.EntitySizeHandler;
 import team.creative.littletiles.common.entity.LittleEntity;
 import team.creative.littletiles.common.entity.animation.LittleAnimationEntity;
 import team.creative.littletiles.common.entity.animation.LittleAnimationLevel;
+import team.creative.littletiles.common.filter.TileFilters;
 import team.creative.littletiles.common.grid.LittleGrid;
 import team.creative.littletiles.common.ingredient.rules.IngredientRules;
 import team.creative.littletiles.common.item.ItemMultiTiles;
@@ -82,7 +83,6 @@ import team.creative.littletiles.common.packet.action.ActionMessagePacket;
 import team.creative.littletiles.common.packet.action.BlockPacket;
 import team.creative.littletiles.common.packet.action.ChangedColorPacket;
 import team.creative.littletiles.common.packet.action.ChangedElementPacket;
-import team.creative.littletiles.common.packet.action.ChangedPosPacket;
 import team.creative.littletiles.common.packet.action.LittleInteractionPacket;
 import team.creative.littletiles.common.packet.action.PlacementPlayerSettingPacket;
 import team.creative.littletiles.common.packet.action.RequestInventoryResetPacket;
@@ -167,7 +167,6 @@ public class LittleTiles {
         NETWORK.registerType(PlacementPlayerSettingPacket.class, PlacementPlayerSettingPacket::new);
         NETWORK.registerType(ChangedElementPacket.class, ChangedElementPacket::new);
         NETWORK.registerType(ChangedColorPacket.class, ChangedColorPacket::new);
-        NETWORK.registerType(ChangedPosPacket.class, ChangedPosPacket::new);
         NETWORK.registerType(RequestInventoryResetPacket.class, RequestInventoryResetPacket::new);
         
         NETWORK.registerType(MeasurementPacket.class, MeasurementPacket::new);
@@ -230,6 +229,7 @@ public class LittleTiles {
         
         LittleTilesGuiRegistry.init();
         LittleBlocks.init();
+        TileFilters.init();
     }
     
     private void reloadListener(AddReloadListenerEvent event) {

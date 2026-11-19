@@ -15,7 +15,7 @@ public interface IBlockBufferCache {
     
     public BufferCache getIncludingAdditional(RenderType layer);
     
-    public void upload(@Nullable Function<RenderType, ChunkBufferUploader> builderSupplier, Function<RenderType, BufferCollection> bufferSupplier);
+    public void upload(@Nullable Function<RenderType, ChunkBufferUploader> builderSupplier, Function<RenderType, BufferCollection> bufferSupplier) throws VertexFormatMismatchException;
     
     public BufferCache extract(RenderType layer, int toExtract);
     

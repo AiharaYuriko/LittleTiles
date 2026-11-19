@@ -114,7 +114,10 @@ public class LittleRenderPipelineForge extends LittleRenderPipeline {
                     if (IrisManager.isShaders()) {
                         if (state.getBlock() instanceof IFakeRenderingBlock fake)
                             state = fake.getFakeState(state);
-                        IrisManager.beginBlock(builder, state, pos);
+                        // Iris computes at_midBlock from the submitted vertex positions.
+                        // Use their local origin; Sable's large storage positions lose
+                        // sub-block precision when Iris converts them to floats.
+                        IrisManager.beginBlock(builder, state, modelOffset);
                     }
                     
                     for (int h = 0; h < Facing.VALUES.length; h++) {

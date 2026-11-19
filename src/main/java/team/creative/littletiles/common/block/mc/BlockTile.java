@@ -874,12 +874,12 @@ public class BlockTile extends BaseEntityBlock implements LittlePhysicBlock, Sim
     @Override
     public boolean hidesNeighborFace(BlockGetter level, BlockPos pos, BlockState state, BlockState neighborState, Direction dir) {
         BETiles be = loadBE(level, pos);
-        // Preserve the baseline decision, as the verified 0.2.17 hook does.
-        // This guard may withdraw hiding; it must not introduce a new hidden face.
-        if (be == null || !be.hasLoaded() || !be.sideCache.get(Facing.get(dir).opposite()).doesBlockLight()
+        // Since pre235 both callers pass the face of the tile container.
+        Facing face = Facing.get(dir);
+        if (be == null || !be.hasLoaded() || !be.sideCache.get(face).doesBlockLight()
                 || !neighborState.isSolidRender(level, pos))
             return false;
-        return team.creative.littletiles.common.math.face.NeighborFaceCoverage.full(be, Facing.get(dir));
+        return team.creative.littletiles.common.math.face.NeighborFaceCoverage.full(be, face);
     }
     
     @Override

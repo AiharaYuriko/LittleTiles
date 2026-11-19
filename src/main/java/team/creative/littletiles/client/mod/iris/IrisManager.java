@@ -1,5 +1,10 @@
 package team.creative.littletiles.client.mod.iris;
 
+import java.nio.ByteBuffer;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
@@ -21,6 +26,12 @@ public class IrisManager {
     public static boolean isShaders() {
         if (INSTALLED)
             return IrisInteractor.isShaders();
+        return false;
+    }
+    
+    public static boolean uploadCachedVertices(VertexConsumer consumer, ByteBuffer buffer, VertexFormat format) {
+        if (INSTALLED && IrisInteractor.isShaders())
+            return IrisInteractor.uploadCachedVertices(consumer, buffer, format);
         return false;
     }
     

@@ -1,5 +1,14 @@
 package team.creative.littletiles.client.mod.iris;
 
+import java.nio.ByteBuffer;
+
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+
+import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings;
 import net.irisshaders.iris.vertices.BlockSensitiveBufferBuilder;
@@ -16,6 +25,19 @@ public class IrisInteractor {
     
     public static boolean isShaders() {
         return IrisApi.getInstance().isShaderPackInUse();
+    }
+    
+    public static boolean uploadCachedVertices(VertexConsumer consumer, ByteBuffer buffer, VertexFormat format) {
+        VertexBufferWriter writer = VertexBufferWriter.tryOf(consumer);
+        if (writer == null)
+            return false;
+        
+        // Iris handles Sodium's push as completed vertices, rather than adding
+        // the last cached vertex to the next quad in endLastVertex.
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            writer.push(stack, MemoryUtil.memAddress(buffer), buffer.remaining() / format.getVertexSize(), format);
+        }
+        return true;
     }
     
     public static void beginBlock(Object buffers, BlockState state, BlockPos pos) {
