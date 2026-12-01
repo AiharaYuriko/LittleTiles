@@ -78,6 +78,7 @@ dependencies {
     implementation "net.neoforged:neoforge:${forge_version}"
     
     implementation project(':CreativeCore')
+    compileOnly(project.hasProperty('neoContinuityJar') ? files(project.property('neoContinuityJar')) : 'curse.maven:neocontinuity-1377279:7178602')
     
     implementation("net.caffeinemc:sodium-neoforge-mod:0.8.12-beta.1+mc1.21.1")
     implementation("net.caffeinemc:sodium-neoforge-api:0.8.12-beta.1+mc1.21.1")

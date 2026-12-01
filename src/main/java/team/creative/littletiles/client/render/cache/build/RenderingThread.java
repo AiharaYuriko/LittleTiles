@@ -27,6 +27,9 @@ import team.creative.creativecore.common.util.type.list.Tuple;
 import team.creative.creativecore.common.util.type.map.ChunkLayerMap;
 import team.creative.creativecore.common.util.type.map.ChunkLayerMapList;
 import team.creative.littletiles.LittleTiles;
+import team.creative.littletiles.client.mod.continuity.NeoContinuityModel;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.fml.ModList;
 import team.creative.littletiles.client.render.cache.buffer.BufferCache;
 import team.creative.littletiles.client.render.cache.pipeline.LittleRenderPipeline;
 import team.creative.littletiles.client.render.cache.pipeline.LittleRenderPipelineType;
@@ -41,6 +44,9 @@ public class RenderingThread extends Thread {
     
     public static volatile int CURRENT_RENDERING_INDEX = Integer.MIN_VALUE;
     private static final ChunkLayerMap<BufferCache> EMPTY_HOLDERS = new ChunkLayerMap<>();
+    private static final boolean NEO_CONTINUITY = ModList.get().getModContainerById("continuity")
+            .filter(mod -> mod.getModInfo().getVersion().toString().equals("3.0.0+0.0.1+1.21.1.neoforge")).isPresent()
+            && ModList.get().isLoaded("yuushya");
     public static volatile List<RenderingThread> THREADS;
     public static final Minecraft MC = Minecraft.getInstance();
     public static final RenderingBlockQueue QUEUE = new RenderingBlockQueue();
@@ -193,6 +199,8 @@ public class RenderingThread extends Thread {
                                         rand.setSeed(modelState.getSeed(pos));
                                         BakedModel blockModel = MC.getBlockRenderer().getBlockModel(modelState);
                                         var modelData = blockModel.getModelData(level, pos, modelState, level.getModelData(pos));
+                                        if (NEO_CONTINUITY && BuiltInRegistries.BLOCK.getKey(modelState.getBlock()).getNamespace().equals("yuushya"))
+                                            blockModel = NeoContinuityModel.forTile(blockModel, level, pos, modelState);
                                         BlockPos offset = cube.getOffset();
                                         for (int h = 0; h < Facing.VALUES.length; h++) {
                                             Facing facing = Facing.VALUES[h];
