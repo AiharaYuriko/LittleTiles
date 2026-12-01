@@ -299,8 +299,10 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
             updateLighting();
         }
         
-        if (isClient())
+        if (isClient()) {
+            render.updatePillarMaterials();
             render.tilesChanged();
+        }
         
         customTilesUpdate();
     }
@@ -489,6 +491,13 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
     protected int[] getIdentifier(LittleBox box) {
         return new int[] { box.minX, box.minY, box.minZ };
     }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (isClient() && render.pillarMaterials() == null && render.updatePillarMaterials())
+            render.tilesChanged();
+    }
     
     @Override
     protected void saveAdditional(CompoundTag nbt, Provider provider) {
@@ -508,6 +517,8 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
         loadAdditional(nbt, level.registryAccess());
         if (!chunkUpdate)
             updateTiles(false, false);
+        else if (render.updatePillarMaterials())
+            render.tilesChanged();
     }
     
     public BlockHitResult rayTrace(Player player) {

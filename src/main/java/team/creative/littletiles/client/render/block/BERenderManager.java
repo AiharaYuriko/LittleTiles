@@ -1,6 +1,9 @@
 package team.creative.littletiles.client.render.block;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
@@ -8,6 +11,10 @@ import javax.annotation.Nullable;
 import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.block.state.BlockState;
+import team.creative.littletiles.client.render.material.ConnectedMaterialState;
+import team.creative.littletiles.client.render.material.FusionPillars;
+import team.creative.littletiles.common.math.face.NeighborFaceCoverage;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import team.creative.creativecore.client.render.face.RenderBoxFace;
@@ -50,6 +57,45 @@ public class BERenderManager {
     
     public boolean hasLightChanged = false;
     private boolean neighbourChanged = false;
+    private volatile Set<BlockState> pillarMaterials;
+    private volatile int openPillarFaces;
+
+    public boolean openPillarFace(Facing face) {
+        return (openPillarFaces & (1 << face.ordinal())) != 0;
+    }
+
+    public Set<BlockState> pillarMaterials() {
+        return pillarMaterials;
+    }
+
+    public boolean hasPillars() {
+        var materials = pillarMaterials;
+        return materials != null && !materials.isEmpty();
+    }
+
+    public boolean updatePillarMaterials() {
+        if (!FusionPillars.ENABLED)
+            return false;
+        boolean hadPillars = hasPillars();
+        var materials = FusionPillars.materials(be);
+        int axialFaces = 0;
+        for (var material : materials) {
+            var direction = ConnectedMaterialState.positiveDirection(material);
+            axialFaces |= 1 << Facing.get(direction).ordinal();
+            axialFaces |= 1 << Facing.get(direction.getOpposite()).ordinal();
+        }
+        int open = axialFaces;
+        for (var face : Facing.VALUES)
+            if ((axialFaces & (1 << face.ordinal())) != 0 && NeighborFaceCoverage.full(be, face))
+                open &= ~(1 << face.ordinal());
+        openPillarFaces = open;
+        pillarMaterials = materials;
+        if (hadPillars || !materials.isEmpty()) {
+            FusionPillars.refreshNeighbors(be);
+            return true;
+        }
+        return false;
+    }
     
     private double cachedRenderDistance = 0;
     private AABB cachedRenderBoundingBox = null;
@@ -163,7 +209,7 @@ public class BERenderManager {
     
     public void onNeighbourChanged() {
         neighbourChanged = true;
-        queue(false, false, 0);
+        queue(hasPillars(), false, 0);
     }
     
     public void queue(boolean eraseBoxCache, boolean hasPos, long pos) {
@@ -266,6 +312,8 @@ public class BERenderManager {
             boolean recheck) {
         
         LittleFace face = null;
+        if (state.outside())
+            cube.customData = tile;
         if (recheck) {
             face = cube.box.generateFace(be.getGrid(), facing);
             
@@ -275,8 +323,7 @@ public class BERenderManager {
             }
             
             state = face.calculateOutsideClient(tile, context);
-        } else if (state.outside())
-            cube.customData = tile;
+        }
         
         if (state.coveredFully()) {
             cube.setFace(facing, RenderBoxFace.NOT_RENDER);
@@ -314,6 +361,7 @@ public class BERenderManager {
         
         boxCache = new Int2ObjectArrayMap<>();
         LittleServerFace serverFace = new LittleServerFace(be);
+        Map<BlockState, BlockState> pillarStates = hasPillars() ? new HashMap<>() : null;
         
         for (IParentCollection parent : be.groups()) {
             ChunkLayerMapList<LittleRenderBox> boxes = new ChunkLayerMapList<>();
@@ -329,10 +377,16 @@ public class BERenderManager {
                         LittleRenderBox cube = parent.getRenderingBox(tile, box, layer);
                         if (cube == null)
                             continue;
+                        boolean pillar = pillarStates != null && cube.state != null && ConnectedMaterialState.supports(cube.state);
+                        if (pillar)
+                            cube.state = pillarStates.computeIfAbsent(cube.state, state ->
+                                FusionPillars.displayState(context.getLevel(), be.getBlockPos(), state, false));
                         
                         // Check for sides which does not need to be rendered
-                        for (int k = 0; k < Facing.VALUES.length; k++)
-                            calculateFaces(Facing.VALUES[k], cube.box.getFaceState(Facing.VALUES[k]), context, tile, box, cube, false);
+                        for (Facing facing : Facing.VALUES) {
+                            var faceState = cube.box.getFaceState(facing);
+                            calculateFaces(facing, faceState, context, tile, box, cube, pillar && faceState.outside());
+                        }
                         
                         list.add(cube);
                     }
