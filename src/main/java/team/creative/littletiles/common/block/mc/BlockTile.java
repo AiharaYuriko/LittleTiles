@@ -882,10 +882,29 @@ public class BlockTile extends BaseEntityBlock implements LittlePhysicBlock, Sim
     @Override
     public BlockState getAppearance(BlockState state, BlockAndTintGetter level, BlockPos pos, Direction side, @org.jetbrains.annotations.Nullable BlockState queryState,
             @org.jetbrains.annotations.Nullable BlockPos queryPos) {
-        if (queryState == null || queryPos == null || Facing.direction(queryPos, pos).toVanilla() == side)
+        if (queryState == null || queryPos == null || pos.equals(queryPos))
             return state;
-        
+
         BETiles be = loadBE(level, pos);
+        if (be != null && be.isClient() && pos.get(side.getAxis()) == queryPos.get(side.getAxis())
+                && pos.distSqr(queryPos) <= 2) {
+            Facing face = Facing.get(side);
+            var surface = be.faceMaterial(face);
+            if (surface == null)
+                return state;
+            var u = face.one().toVanilla();
+            var v = face.two().toVanilla();
+            int du = queryPos.get(u) - pos.get(u);
+            int dv = queryPos.get(v) - pos.get(v);
+            if (level.getBlockState(queryPos).getBlock() instanceof BlockTile) {
+                BETiles observer = loadBE(level, queryPos);
+                var peer = observer == null ? null : observer.faceMaterial(face);
+                return peer != null && surface.touches(peer, du, dv) ? surface.state : state;
+            }
+            return surface.touches(null, du, dv) ? surface.state : state;
+        }
+        if (Facing.direction(queryPos, pos).toVanilla() == side)
+            return state;
         if (be != null)
             for (Pair<IParentCollection, LittleTile> pair : be.allTiles())
                 if (pair.value.getState().getBlock() == queryState.getBlock())

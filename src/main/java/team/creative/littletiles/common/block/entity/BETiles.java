@@ -58,6 +58,7 @@ import team.creative.littletiles.common.math.box.LittleBox;
 import team.creative.littletiles.common.math.box.volume.LittleBoxReturnedVolume;
 import team.creative.littletiles.common.math.face.LittleFace;
 import team.creative.littletiles.common.math.face.LittleServerFace;
+import team.creative.littletiles.common.math.face.TileFaceMaterials;
 import team.creative.littletiles.common.math.transformation.LittleBlockTransformer;
 import team.creative.littletiles.common.math.vec.LittleVec;
 import team.creative.littletiles.common.structure.LittleStructure;
@@ -85,6 +86,17 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
     private BlockParentCollection tiles;
     private boolean unloaded = false;
     public final SideSolidCache sideCache = new SideSolidCache();
+    private volatile TileFaceMaterials faceMaterials;
+
+    public TileFaceMaterials.Face faceMaterial(Facing face) {
+        var materials = faceMaterials;
+        return materials == null ? null : materials.get(face);
+    }
+
+    private void updateFaceMaterials() {
+        if (level != null && level.isClientSide)
+            faceMaterials = new TileFaceMaterials(this);
+    }
     
     @OnlyIn(Dist.CLIENT)
     public BERenderManager render;
@@ -120,6 +132,7 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
             for (IStructureParentCollection parent : structures())
                 if (parent.isMain())
                     parent.postLoad();
+        updateFaceMaterials();
     }
     
     private void init() {
@@ -285,6 +298,7 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
     
     public void updateTiles(boolean updateNeighbour, boolean rebuildFaces) {
         tiles.removeEmptyLists();
+        updateFaceMaterials();
         notifyStructure();
         
         sideCache.reset();
@@ -313,6 +327,7 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
     /** Block will not update */
     public void updateTilesSecretly(Consumer<BlockEntityInteractor> action) {
         action.accept(interactor);
+        updateFaceMaterials();
     }
     
     /** Tries to convert the TileEntity to a vanilla block
@@ -473,6 +488,7 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
         
         tiles.load(nbt.getCompound("content"), provider);
         sideCache.load(nbt);
+        updateFaceMaterials();
         
         if (level != null && !level.isClientSide) {
             level.setBlocksDirty(worldPosition, getBlockState(), getBlockState());
@@ -694,6 +710,7 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
         tiles.unload();
         if (level.isClientSide) {
             tiles = null;
+            faceMaterials = null;
             render.chunkUnload();
         }
     }
