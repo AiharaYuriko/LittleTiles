@@ -71,6 +71,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.common.util.DeferredSoundType;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.EventHooks;
+import team.creative.creativecore.common.level.LevelAccessorFake;
 import team.creative.creativecore.common.util.math.base.Facing;
 import team.creative.creativecore.common.util.math.box.ABB;
 import team.creative.creativecore.common.util.math.box.BoxesVoxelShape;
@@ -101,6 +102,7 @@ import team.creative.littletiles.common.item.ItemLittleSaw;
 import team.creative.littletiles.common.item.ItemMultiTiles;
 import team.creative.littletiles.common.level.little.LittleLevel;
 import team.creative.littletiles.common.math.box.LittleBox;
+import team.creative.littletiles.common.math.face.TileFaceMaterials;
 import team.creative.littletiles.common.structure.LittleStructure;
 import team.creative.littletiles.common.structure.attribute.LittleStructureAttribute;
 import team.creative.littletiles.common.structure.exception.CorruptedConnectionException;
@@ -889,19 +891,26 @@ public class BlockTile extends BaseEntityBlock implements LittlePhysicBlock, Sim
         if (be != null && be.isClient() && pos.get(side.getAxis()) == queryPos.get(side.getAxis())
                 && pos.distSqr(queryPos) <= 2) {
             Facing face = Facing.get(side);
-            var surface = be.faceMaterial(face);
+            var target = be.faceMaterials();
+            var surface = target == null ? null : target.get(face);
             if (surface == null)
                 return state;
             var u = face.one().toVanilla();
             var v = face.two().toVanilla();
             int du = queryPos.get(u) - pos.get(u);
             int dv = queryPos.get(v) - pos.get(v);
-            if (level.getBlockState(queryPos).getBlock() instanceof BlockTile) {
+            BlockState observerState = level.getBlockState(queryPos);
+            if (observerState.getBlock() instanceof BlockTile) {
                 BETiles observer = loadBE(level, queryPos);
                 var peer = observer == null ? null : observer.faceMaterial(face);
                 return peer != null && surface.touches(peer, du, dv) ? surface.state : state;
             }
-            return surface.touches(null, du, dv) ? surface.state : state;
+            if (surface.touches(null, du, dv))
+                return surface.state;
+            if (level instanceof LevelAccessorFake && observerState == target.uniformExterior
+                    && connectedAcrossCut(be.getLevel(), queryPos, target, face, du, dv))
+                return surface.state;
+            return state;
         }
         if (Facing.direction(queryPos, pos).toVanilla() == side)
             return state;
@@ -910,6 +919,37 @@ public class BlockTile extends BaseEntityBlock implements LittlePhysicBlock, Sim
                 if (pair.value.getState().getBlock() == queryState.getBlock())
                     return queryState;
         return state;
+    }
+
+    // A clipped model also supplies the inset floor and walls of a cut. The original
+    // surface corner may be gone while the material still meets across both seams.
+    private static boolean connectedAcrossCut(Level level, BlockPos from, TileFaceMaterials target, Facing face, int du, int dv) {
+        BETiles tiles = loadBE(level, from);
+        var source = tiles == null ? null : tiles.faceMaterials();
+        if (source == null || source.uniformExterior != target.uniformExterior)
+            return false;
+        // du and dv point from the queried neighbor back to the model.
+        Facing u = Facing.get(face.one(), du < 0);
+        Facing v = Facing.get(face.two(), dv < 0);
+        if (du == 0)
+            return sharedFace(source, target, v);
+        if (dv == 0)
+            return sharedFace(source, target, u);
+        return connectedVia(level, from.relative(u.toVanilla()), source, target, u, v)
+            && connectedVia(level, from.relative(v.toVanilla()), source, target, v, u);
+    }
+
+    private static boolean connectedVia(Level level, BlockPos middle, TileFaceMaterials source, TileFaceMaterials target, Facing first, Facing second) {
+        BETiles tiles = loadBE(level, middle);
+        if (tiles == null)
+            return level.getBlockState(middle) == target.uniformExterior;
+        var bridge = tiles.faceMaterials();
+        return bridge != null && bridge.uniformExterior == target.uniformExterior
+            && sharedFace(source, bridge, first) && sharedFace(bridge, target, second);
+    }
+
+    private static boolean sharedFace(TileFaceMaterials from, TileFaceMaterials to, Facing direction) {
+        return from.get(direction).touches(to.get(direction.opposite()), 0, 0);
     }
     
 }

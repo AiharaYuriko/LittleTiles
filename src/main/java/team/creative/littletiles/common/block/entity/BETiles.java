@@ -88,6 +88,10 @@ public class BETiles extends BlockEntityCreative implements IGridBased, ILittleB
     public final SideSolidCache sideCache = new SideSolidCache();
     private volatile TileFaceMaterials faceMaterials;
 
+    public TileFaceMaterials faceMaterials() {
+        return faceMaterials;
+    }
+
     public TileFaceMaterials.Face faceMaterial(Facing face) {
         var materials = faceMaterials;
         return materials == null ? null : materials.get(face);

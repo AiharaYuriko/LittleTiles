@@ -10,10 +10,16 @@ import team.creative.littletiles.common.structure.attribute.LittleStructureAttri
 /** Immutable materials and footprints on the outer six planes, published when tiles change. */
 public final class TileFaceMaterials {
     private final Face[] faces = new Face[Facing.VALUES.length];
+    public final BlockState uniformExterior;
 
     public TileFaceMaterials(BETiles tiles) {
         for (Facing face : Facing.VALUES)
             faces[face.ordinal()] = find(tiles, face);
+        BlockState uniform = faces[0] == null ? null : faces[0].state;
+        for (int i = 1; uniform != null && i < faces.length; i++)
+            if (faces[i] == null || faces[i].state != uniform)
+                uniform = null;
+        uniformExterior = uniform;
     }
 
     public Face get(Facing face) {
